@@ -15,3 +15,9 @@ public client with direct access grants) and `HTTP_ADMIN_PORT`.
 
 `.github/workflows/release.yml` publishes what the installers take: the image `treealarm/mt_admin`
 and `mt_admin-windows-x64.zip` in the `windows-build` prerelease.
+
+## Tenant databases
+
+In the multi-tenant mode a realm's database is still created with the realm, but empty: the Square
+schema it used to be stamped with moved to ta_vms, where `VmsMap` migrates its own `ta_map`. The
+Square repositories are archived, so nothing here owns a map schema any more.

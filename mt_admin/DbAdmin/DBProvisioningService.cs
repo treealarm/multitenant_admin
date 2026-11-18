@@ -34,20 +34,10 @@ namespace DbAdmin
       }.ConnectionString;
     }
 
-    public async Task<bool> CreateDbAsync(string dbName)
-    {
-      if (await CreateDatabaseAsync(dbName))
-      {
-        try
-        {
-          await ApplySqlScriptsAsync(dbName);
-        }
-        catch { }
-        return true;
-      }
-      await ApplySqlScriptsAsync(dbName);
-      return true;
-    }
+    // A tenant database is created empty: its schema belongs to the service that owns it. The
+    // Square schema these scripts used to stamp into every new database moved to ta_vms's VmsMap,
+    // which migrates ta_map itself.
+    public Task<bool> CreateDbAsync(string dbName) => CreateDatabaseAsync(dbName);
 
     private async Task<bool> CreateDatabaseAsync(string dbName)
     {
@@ -76,36 +66,6 @@ namespace DbAdmin
     }
 
 
-    private async Task ApplySqlScriptsAsync(string dbName)
-    {
-      string realmConnStr = new NpgsqlConnectionStringBuilder
-      {
-        Host = _pgHost,
-        Port = _pgPort,
-        Username = _postgresUser,
-        Password = _postgresPassword,
-        Database = dbName
-      }.ConnectionString;
-
-      var scriptsPath = Path.Combine(AppContext.BaseDirectory, "sql_scripts");
-      var sqlFiles = Directory.GetFiles(scriptsPath, "*.sql")
-                              .OrderBy(f => f)
-                              .ToList();
-
-      await using var conn = new NpgsqlConnection(realmConnStr);
-      await conn.OpenAsync();
-
-      foreach (var file in sqlFiles)
-      {
-        string sql = await File.ReadAllTextAsync(file);
-        sql = RemovePsqlCommands(sql);
-
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        await cmd.ExecuteNonQueryAsync();
-
-        Console.WriteLine($"Executed {Path.GetFileName(file)}");
-      }
-    }
     public async Task DropDatabaseAsync(string dbName)
     {
       await using var conn = new NpgsqlConnection(_masterConnectionString);
@@ -130,13 +90,6 @@ namespace DbAdmin
       }
 
       Console.WriteLine($"Database {dbName} dropped.");
-    }
-    private string RemovePsqlCommands(string sql)
-    {
-      return string.Join("\n",
-          sql.Split('\n')
-              .Where(line => !line.TrimStart().StartsWith("\\"))
-      );
     }
   }
 }
