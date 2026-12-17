@@ -15,8 +15,7 @@ namespace mt_admin;
 [Authorize(Policy = StandaloneMode.AdminPolicy)]
 public sealed class UsersController(IKeycloakAdminClient kc, StandaloneMode mode) : ControllerBase
 {
-  // TreeAlarm VMS's own rule for a new password (web_srv AuthController.MinPasswordLength): the realm
-  // has no password policy, Keycloak would refuse to import the initial admin/admin under one.
+  // The realm has no password policy, Keycloak would refuse to import the initial admin/admin under one.
   private const int MinPasswordLength = 8;
 
   public sealed record UserDto(string Username, bool IsAdmin);
@@ -46,11 +45,13 @@ public sealed class UsersController(IKeycloakAdminClient kc, StandaloneMode mode
       return BadRequest(Error("username_required", "A username is required"));
     if (PasswordProblem(dto.Password, username) is { } problem)
       return BadRequest(problem);
-    // CreateUserAsync reports an existing user as success.
     if ((await kc.GetUsersAsync(mode.Realm)).Any(u => string.Equals(u.UserName, username, StringComparison.OrdinalIgnoreCase)))
       return Conflict(Error("user_exists", $"User '{username}' already exists"));
 
-    if (!await kc.CreateUserAsync(mode.Realm, username, dto.Password, email: string.Empty))
+    var created = await kc.CreateUserAsync(mode.Realm, username, dto.Password, email: string.Empty);
+    if (created == CreateUserResult.AlreadyExists)
+      return Conflict(Error("user_exists", $"User '{username}' already exists"));
+    if (created != CreateUserResult.Created)
       return StatusCode(StatusCodes.Status502BadGateway, Error("keycloak", "Keycloak did not create the user"));
 
     var roles = new List<string> { dto.IsAdmin ? RoleConstants.admin : RoleConstants.user };

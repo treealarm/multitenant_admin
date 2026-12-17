@@ -115,10 +115,12 @@ namespace mt_admin
     [Route("CreateUser")]
     public async Task<IActionResult> CreateUser(CreateUserDto dto)
     {
-      var success = await _kcAdmin.CreateUserAsync(dto.RealmName, dto.Username, dto.Password, dto.Email);
-      if (!success) 
-        return 
-          Conflict($"User '{dto.Username}' already exists in realm '{dto.RealmName}'.");
+      var result = await _kcAdmin.CreateUserAsync(dto.RealmName, dto.Username, dto.Password, dto.Email);
+      if (result == CreateUserResult.AlreadyExists)
+        return Conflict($"User '{dto.Username}' already exists in realm '{dto.RealmName}'.");
+      if (result != CreateUserResult.Created)
+        return StatusCode(StatusCodes.Status502BadGateway,
+          $"Failed to create user '{dto.Username}' in realm '{dto.RealmName}'.");
       return Ok($"User '{dto.Username}' has been created in realm '{dto.RealmName}'.");
     }
 
@@ -224,11 +226,11 @@ namespace mt_admin
       }
 
       // Создаём пользователя
-      var createSuccess = await _kcAdmin.CreateUserAsync(Constants.CustomerRealm, dto.Username, dto.Password, dto.Email);
-      if (!createSuccess)
-      {
-        return StatusCode(500, "Failed to create user. Perhaps the username already exists.");
-      }
+      var createResult = await _kcAdmin.CreateUserAsync(Constants.CustomerRealm, dto.Username, dto.Password, dto.Email);
+      if (createResult == CreateUserResult.AlreadyExists)
+        return Conflict($"User '{dto.Username}' already exists.");
+      if (createResult != CreateUserResult.Created)
+        return StatusCode(500, "Failed to create user.");
 
       // Назначаем роль (например, tenant_admin) — если используете роли
       await _kcAdmin.AssignRolesToUserAsync(

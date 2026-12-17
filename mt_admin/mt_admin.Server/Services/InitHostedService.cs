@@ -79,9 +79,9 @@ namespace mt_admin
         {
           return false;
         };
-        if (!await kcAdmin.CreateUserAsync(myrealm, myuser, myuser, string.Empty))
+        if (await kcAdmin.CreateUserAsync(myrealm, myuser, myuser, string.Empty) == CreateUserResult.Failed)
         {
-          return false; 
+          return false;
         }
 
         var roles = new List<Role>() { new Role{ Name = "admin" } };
