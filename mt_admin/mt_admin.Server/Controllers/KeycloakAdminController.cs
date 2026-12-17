@@ -110,7 +110,7 @@ namespace mt_admin
     /// <summary>
     /// Create a new user.
     /// </summary>
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleConstants.admin + "," + RoleConstants.power_user)]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleConstants.admin)]
     [HttpPost]
     [Route("CreateUser")]
     public async Task<IActionResult> CreateUser(CreateUserDto dto)
