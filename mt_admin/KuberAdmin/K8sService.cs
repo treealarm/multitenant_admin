@@ -46,7 +46,14 @@ namespace KuberAdmin
 
     static string GenerateAppId(string baseAppId, string ns)
     {
-      return $"{baseAppId}-{ns}";
+      if (string.IsNullOrWhiteSpace(baseAppId))
+        throw new ArgumentException("App id is required", nameof(baseAppId));
+      var suffix = "-" + ns;
+      // Templates are re-applied and some already carry the tenant suffix: appending it again
+      // would make a second id that no sidecar or route knows about.
+      return baseAppId.EndsWith(suffix, StringComparison.Ordinal)
+        ? baseAppId
+        : baseAppId + suffix;
     }
     public async Task<string> DeleteNamespaceAsync(string name)
     {
@@ -227,7 +234,7 @@ namespace KuberAdmin
         var kind = obj["kind"].ToString();
 
         var metadata = obj["metadata"] as Dictionary<object, object>;
-        if (metadata != null)
+        if (metadata != null && kind != "Namespace")
         {
           metadata["namespace"] = ns;
         }
@@ -288,6 +295,8 @@ namespace KuberAdmin
         Console.Error.WriteLine("No k8 found");
         return false;
       }
+      if (string.IsNullOrWhiteSpace(ns))
+        throw new ArgumentException("A tenant namespace is required", nameof(ns));
       var files = Directory.GetFiles(folderPath, "*.yaml", SearchOption.AllDirectories);
 
       foreach (var file in files)
@@ -312,8 +321,9 @@ namespace KuberAdmin
 
         foreach (var obj in objs)
         {
-          // 1. Проставляем namespace для всех объектов
-          if (obj is IKubernetesObject<V1ObjectMeta> kObj)
+          // 1. Проставляем namespace для всех namespace-scoped объектов; сам Namespace —
+          // cluster-scoped, его имя задаёт ApplyYamlAsync по имени tenant.
+          if (obj is IKubernetesObject<V1ObjectMeta> kObj && obj is not V1Namespace)
           {
             kObj.Metadata.NamespaceProperty = ns;
           }
